@@ -104,7 +104,9 @@ trayMenu.Opened+=delegate{launcher.menus=true;};trayMenu.Closed+=delegate{launch
 var auto=new ToolStripMenuItem("开机自启");trayMenu.Items.Add(auto);
 string runKey=@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run";
 auto.Checked=Microsoft.Win32.Registry.GetValue(runKey,"ZhangHaoAssistant",null)!=null;
-auto.Click+=delegate{using(var k=Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run")){if(auto.Checked)k.DeleteValue("ZhangHaoAssistant",false);else k.SetValue("ZhangHaoAssistant","\""+Application.ExecutablePath+"\"");auto.Checked=!auto.Checked;}};
+var args=Environment.GetCommandLineArgs();
+string startupPath=args.Length==3 && args[1]=="--launcher" && Path.IsPathRooted(args[2]) && File.Exists(args[2]) ? args[2] : Application.ExecutablePath;
+auto.Click+=delegate{using(var k=Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run")){if(auto.Checked)k.DeleteValue("ZhangHaoAssistant",false);else k.SetValue("ZhangHaoAssistant","\""+startupPath+"\"");auto.Checked=!auto.Checked;}};
 trayMenu.Items.Add("退出",null,delegate{allowExit=true;Close();});
 menu.Items.Add("隐藏悬浮窗",null,delegate{Hide();});
 FormClosing+=(o,e)=>{if(!allowExit && (e.CloseReason==CloseReason.UserClosing||e.CloseReason==CloseReason.TaskManagerClosing)){e.Cancel=true;Hide();}};
@@ -122,9 +124,3 @@ SetProcessDPIAware();Application.EnableVisualStyles();
 Application.Run(new PanelMeter(wake));
 }}
 }
-
-
-
-
-
-
