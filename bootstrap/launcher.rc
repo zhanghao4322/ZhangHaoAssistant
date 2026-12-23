@@ -6,8 +6,8 @@
 
 3 RCDATA "ndp48-web.exe"
 1 VERSIONINFO
-FILEVERSION 1,1,0,0
-PRODUCTVERSION 1,1,0,0
+FILEVERSION 1,1,2,0
+PRODUCTVERSION 1,1,2,0
 FILEOS VOS_NT_WINDOWS32
 FILETYPE VFT_APP
 BEGIN
@@ -16,9 +16,9 @@ BEGIN
     BLOCK "080404B0"
     BEGIN
       VALUE "FileDescription", "张浩电脑助手"
-      VALUE "FileVersion", "1.1.0"
+      VALUE "FileVersion", "1.1.2"
       VALUE "ProductName", "张浩电脑助手"
-      VALUE "ProductVersion", "1.1.0"
+      VALUE "ProductVersion", "1.1.2"
     END
   END
   BLOCK "VarFileInfo"

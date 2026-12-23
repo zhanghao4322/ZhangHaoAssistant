@@ -13,7 +13,7 @@ void migrateApps(){
 bool dirty=false;
 foreach(var x in root.Descendants("item")){
 string p=x.Value;
-if(!appId(p)||(string)x.Attribute("name")!=Path.GetFileNameWithoutExtension(p))continue;
+if(x.Attribute("shortcut")!=null||!appId(p)||(string)x.Attribute("name")!=Path.GetFileNameWithoutExtension(p))continue;
 string name=appName(p);if(!string.IsNullOrEmpty(name)&&name!=(string)x.Attribute("name")){x.SetAttributeValue("name",name);dirty=true;}}
 if(dirty)save();}
 }

@@ -12,7 +12,7 @@ DateTime scrollAt;
 void Target(int index){if(index==dropIndex)return;dropIndex=index;groups.Invalidate();}
 bool CanMove(XElement x,XElement dest){
 if(x==null||dest==null||x.Parent==null||dest==x.Parent||dest.Parent!=root)return false;
-foreach(var other in dest.Elements("item"))if(string.Equals(other.Value,x.Value,StringComparison.OrdinalIgnoreCase))return false;
+foreach(var other in dest.Elements("item"))if(SameEntry(other,x))return false;
 return true;}
 void Transfer(XElement x,XElement dest,bool stay=false){
 if(!CanMove(x,dest))return;

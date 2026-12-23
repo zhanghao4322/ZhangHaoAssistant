@@ -13,8 +13,13 @@ Launch a;
 public PaletteRenderer(Launch app){a=app;RoundedEdges=false;}
 protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e){e.Graphics.Clear(a.bg);}
 protected override void OnRenderImageMargin(ToolStripRenderEventArgs e){}
-protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e){using(var brush=new SolidBrush(e.Item.Selected?a.surface:a.bg))e.Graphics.FillRectangle(brush,new Rectangle(Point.Empty,e.Item.Size));}
-protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e){e.TextColor=e.Item.Enabled?a.ink:a.muted;base.OnRenderItemText(e);}
+Color ItemInk(ToolStripItem item){return item.Enabled?a.ink:ColorBlend(a.bg,a.muted,0.68f);}
+protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e){
+using(var brush=new SolidBrush(e.Item.Selected&&e.Item.Enabled?a.surface:a.bg))e.Graphics.FillRectangle(brush,new Rectangle(Point.Empty,e.Item.Size));
+var glyph=e.Item.Tag as string;
+if(glyph!=null)TextRenderer.DrawText(e.Graphics,glyph,Symbols,new Rectangle(6,0,24,e.Item.Height),ItemInk(e.Item),
+TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter|TextFormatFlags.NoPadding|TextFormatFlags.SingleLine);}
+protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e){e.TextColor=ItemInk(e.Item);base.OnRenderItemText(e);}
 protected override void OnRenderArrow(ToolStripArrowRenderEventArgs e){e.ArrowColor=a.muted;base.OnRenderArrow(e);}
 protected override void OnRenderItemCheck(ToolStripItemImageRenderEventArgs e){TextRenderer.DrawText(e.Graphics,"✓",a.Font,e.ImageRectangle,a.mint,TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter);}
 protected override void OnRenderSeparator(ToolStripSeparatorRenderEventArgs e){using(var pen=new Pen(a.surface))e.Graphics.DrawLine(pen,8,3,e.Item.Width-8,3);}

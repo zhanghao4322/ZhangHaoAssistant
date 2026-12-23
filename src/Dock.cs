@@ -28,19 +28,25 @@ if(key==""&&group!=current)continue;
 foreach(var x in group.Elements()){
 string name=(string)x.Attribute("name"),path=x.Value;
 if(name.IndexOf(key,StringComparison.OrdinalIgnoreCase)<0)continue;
-icons.Images.Add(shellImage(appId(path)?appsPrefix+path:path));var item=grid.Items.Add(name,icons.Images.Count-1);item.Tag=x;item.ToolTipText=(string)group.Attribute("name")+" · "+path;
+icons.Images.Add(EntryImage(x));var item=grid.Items.Add(name,icons.Images.Count-1);item.Tag=x;item.ToolTipText=(string)group.Attribute("name")+" · "+path;
 }}
 grid.EndUpdate();}
 void add(string[] paths){
 if(current==null)return;
 foreach(string path in paths){
-bool exists=false;foreach(var x in current.Elements())if(string.Equals(x.Value,path,StringComparison.OrdinalIgnoreCase))exists=true;
-if(!exists)current.Add(new XElement("item",new XAttribute("name",displayName(path)),path));}
+var entry=ImportEntry(path);
+XElement previous=null;bool exists=false;
+foreach(var x in current.Elements("item")){
+if(SameEntry(x,entry)){exists=true;break;}
+if(entry.Attribute("shortcut")!=null&&String.Equals(x.Value,path,StringComparison.OrdinalIgnoreCase))previous=x;
+}
+if(!exists){if(previous!=null)previous.ReplaceWith(entry);else current.Add(entry);}
+}
 save();query.Clear();refresh();}
 void runItem(){
 var item=grid.SelectedItems.Count>0?grid.SelectedItems[0]:grid.Items.Count>0?grid.Items[0]:null;if(item==null)return;
-string p=((XElement)item.Tag).Value;
-try{if(appId(p)){if(appName(p)==null)throw new Exception("应用未安装");Process.Start(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe"),appsPrefix+p);}else Process.Start(new ProcessStartInfo(p){UseShellExecute=true,WorkingDirectory=Path.GetDirectoryName(p)??""});Hide();}catch(Exception ex){MessageBox.Show("无法打开 "+p+"\n"+ex.Message);}}
+var entry=(XElement)item.Tag;
+TryAction(delegate{Process.Start(ShellLaunch(entry.Value,null,null,entry));Hide();});}
 [DllImport("user32.dll",CharSet=CharSet.Unicode)]static extern IntPtr SendMessage(IntPtr h,int msg,IntPtr w,IntPtr l);
 Button button(string title,int left,int top,int width,Action fn){
 var b=new Button{Text=title,Left=left,Top=top,Width=width,Height=34,BackColor=surface,ForeColor=mint,FlatStyle=FlatStyle.Flat};b.FlatAppearance.BorderSize=0;b.Click+=delegate{fn();};Controls.Add(b);return b;}
@@ -91,8 +97,8 @@ tools.Items.Add("温度统计",null,delegate{Temperatures();});
 tools.Items.Add("设置",null,delegate{Settings();});
 tools.Items.Add("搜索    Ctrl+F",null,delegate{search();});
 tools.Items.Add(new ToolStripSeparator());
-tools.Items.Add("添加文件…",null,delegate{using(var d=new OpenFileDialog{Multiselect=true,DereferenceLinks=false})if(d.ShowDialog(this)==DialogResult.OK)add(d.FileNames);});
-tools.Items.Add("添加文件夹…",null,delegate{using(var d=new FolderBrowserDialog())if(d.ShowDialog(this)==DialogResult.OK)add(new[]{d.SelectedPath});});
+tools.Items.Add("添加文件…",null,delegate{PickEntries(true);});
+tools.Items.Add("添加文件夹…",null,delegate{PickFolder();});
 topButtons=new Button[3];topButtons[0]=button("\uE721",550,1,34,search);
 topButtons[1]=button("\uE700",586,1,34,delegate{tools.Show(this,new Point(Width-176,42));});
 topButtons[2]=button("\uE8BB",622,1,34,Hide);
@@ -111,13 +117,8 @@ var gm=ThemeMenu();gm.Items.Add("重命名分组",null,delegate{string s=ask("�
 gm.Items.Add("删除空分组",null,delegate{if(groups.Items.Count<=1||current.HasElements)return;var g=current;g.Remove();groups.Items.Remove(g);groups.SelectedIndex=0;save();});groups.ContextMenuStrip=gm;
 groups.MouseDown+=(o,e)=>{int i=groups.IndexFromPoint(e.Location);if(i>=0&&e.Button==MouseButtons.Right)groups.SelectedIndex=i;};
 icons.ColorDepth=ColorDepth.Depth32Bit;icons.ImageSize=new Size(32,32);
-grid.BackgroundImageTiled=true;grid.SetBounds(116,44,540,338);grid.Font=Small;grid.HandleCreated+=delegate{SendMessage(grid.Handle,0x1035,IntPtr.Zero,new IntPtr((82<<16)|86));};grid.LargeImageList=icons;grid.BackColor=surface;grid.ForeColor=ink;grid.BorderStyle=BorderStyle.None;grid.MultiSelect=false;grid.ShowItemToolTips=true;grid.Activation=ItemActivation.OneClick;grid.ItemActivate+=delegate{if(!suppressLaunch&&moving==null)runItem();};Controls.Add(grid);
-var m=ThemeMenu();
-m.Items.Add("选择应用或快捷方式…",null,delegate{using(var d=new OpenFileDialog{Title="选择应用或快捷方式",Filter="应用和快捷方式|*.exe;*.lnk;*.url;*.appref-ms;*.bat;*.cmd|所有文件|*.*",Multiselect=true,DereferenceLinks=false,RestoreDirectory=true})if(d.ShowDialog(this)==DialogResult.OK)add(d.FileNames);});
-m.Items.Add(new ToolStripSeparator());m.Items.Add("重命名",null,delegate{var x=(XElement)grid.SelectedItems[0].Tag;string s=ask("图标名称",(string)x.Attribute("name"));if(s!=""){x.SetAttributeValue("name",s);save();refresh();}});
-var move=new ToolStripMenuItem("移至分组");m.Items.Add(move);
-m.Items.Add("移除图标（保留文件）",null,delegate{((XElement)grid.SelectedItems[0].Tag).Remove();save();refresh();});
-m.Opening+=(o,e)=>{for(int i=1;i<m.Items.Count;i++)m.Items[i].Available=grid.SelectedItems.Count>0;if(grid.SelectedItems.Count==0)return;var x=(XElement)grid.SelectedItems[0].Tag;move.DropDownItems.Clear();foreach(var g in root.Elements())if(CanMove(x,g))move.DropDownItems.Add((string)g.Attribute("name"),null,delegate{Transfer(x,g);});};grid.ContextMenuStrip=m;
+grid.BackgroundImageTiled=true;grid.SetBounds(116,44,540,338);grid.Font=Small;grid.HandleCreated+=delegate{SendMessage(grid.Handle,0x1035,IntPtr.Zero,new IntPtr((82<<16)|86));};grid.LargeImageList=icons;grid.BackColor=surface;grid.ForeColor=ink;grid.BorderStyle=BorderStyle.None;grid.MultiSelect=false;grid.ShowItemToolTips=true;grid.Activation=ItemActivation.OneClick;grid.ItemActivate+=delegate{if(!suppressLaunch&&moving==null&&MouseButtons!=MouseButtons.Right)runItem();};Controls.Add(grid);
+InitIconMenu();
 EnableMoves();
 KeyPress+=(o,e)=>{if(!query.Focused&&!char.IsControl(e.KeyChar)){search();query.SelectedText=e.KeyChar.ToString();e.Handled=true;}};
 KeyDown+=(o,e)=>{if(e.Control&&e.KeyCode==Keys.F){e.SuppressKeyPress=true;search();return;}if(e.KeyCode==Keys.Escape){if(query.Visible){query.Clear();query.Hide();}else Hide();}if(e.KeyCode==Keys.Enter&&!(ActiveControl is Button)){e.SuppressKeyPress=true;runItem();}};
