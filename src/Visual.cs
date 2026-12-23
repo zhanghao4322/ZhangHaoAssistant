@@ -41,7 +41,7 @@ if(root==null||grid.Width<1)return;
 var img=new Bitmap(grid.Width+16,grid.Height+16);
 using(var g=Graphics.FromImage(img))using(var brush=wash(grid.Top))g.FillRectangle(brush,0,0,img.Width,img.Height);
 var old=grid.BackgroundImage;grid.BackgroundImage=img;SendMessage(grid.Handle,0x1026,IntPtr.Zero,new IntPtr(-1));if(old!=null)old.Dispose();
-groups.Height=Math.Max(37,Math.Min(GroupLimit,groups.Items.Count)*37);
+LayoutGroups();
 Invalidate(true);}
 }
 

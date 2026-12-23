@@ -15,7 +15,7 @@ ImageList icons=new ImageList();
 const string settings=@"HKEY_CURRENT_USER\Software\ZhangHaoAssistant";
 XElement root;
 public Color bg=Color.FromArgb(19,29,42),surface=Color.FromArgb(32,47,65),mint=Color.FromArgb(94,230,191);
-XElement current{get{return groups.SelectedItem as XElement;}}
+XElement current{get{return foldersActive?folders:groups.SelectedItem as XElement;}}
 [StructLayout(LayoutKind.Sequential,CharSet=CharSet.Unicode)]struct Info{public IntPtr h;public int index;public uint flags;[MarshalAs(UnmanagedType.ByValTStr,SizeConst=260)]public string name;[MarshalAs(UnmanagedType.ByValTStr,SizeConst=80)]public string type;}
 [DllImport("shell32.dll",CharSet=CharSet.Unicode)]static extern IntPtr SHGetFileInfo(string path,uint attr,out Info info,uint size,uint flags);
 [DllImport("user32.dll")]static extern bool DestroyIcon(IntPtr h);
@@ -33,16 +33,18 @@ icons.Images.Add(EntryImage(x));var item=grid.Items.Add(name,icons.Images.Count-
 grid.EndUpdate();}
 void add(string[] paths){
 if(current==null)return;
+bool changedEntries=false;
 foreach(string path in paths){
 var entry=ImportEntry(path);
+if(current==folders&&!Directory.Exists(entry.Value))continue;
 XElement previous=null;bool exists=false;
 foreach(var x in current.Elements("item")){
-if(SameEntry(x,entry)){exists=true;break;}
+if(SameEntry(x,entry)||(current==folders&&Directory.Exists(x.Value)&&SameDirectory(x.Value,entry.Value))){exists=true;break;}
 if(entry.Attribute("shortcut")!=null&&String.Equals(x.Value,path,StringComparison.OrdinalIgnoreCase))previous=x;
 }
-if(!exists){if(previous!=null)previous.ReplaceWith(entry);else current.Add(entry);}
+if(!exists){changedEntries=true;if(previous!=null)previous.ReplaceWith(entry);else current.Add(entry);}
 }
-save();query.Clear();refresh();}
+if(changedEntries)save();query.Clear();refresh();}
 void runItem(){
 var item=grid.SelectedItems.Count>0?grid.SelectedItems[0]:grid.Items.Count>0?grid.Items[0]:null;if(item==null)return;
 var entry=(XElement)item.Tag;
@@ -97,7 +99,9 @@ tools.Items.Add("温度统计",null,delegate{Temperatures();});
 tools.Items.Add("设置",null,delegate{Settings();});
 tools.Items.Add("搜索    Ctrl+F",null,delegate{search();});
 tools.Items.Add(new ToolStripSeparator());
-tools.Items.Add("添加文件…",null,delegate{PickEntries(true);});
+var toolFile=tools.Items.Add("添加文件…",null,delegate{PickEntries(true);});
+var toolCreate=tools.Items.Add("创建文件夹…",null,delegate{CreateFolderDialog(null);});
+tools.Opening+=delegate{toolFile.Available=!foldersActive;toolCreate.Available=foldersActive;};
 tools.Items.Add("添加文件夹…",null,delegate{PickFolder();});
 topButtons=new Button[3];topButtons[0]=button("\uE721",550,1,34,search);
 topButtons[1]=button("\uE700",586,1,34,delegate{tools.Show(this,new Point(Width-176,42));});
@@ -109,16 +113,16 @@ using(var back=wash(groups.Top))e.Graphics.FillRectangle(back,r);
 bool target=e.Index==dropIndex;if(target||sel){using(var b=new SolidBrush(target?mint:surface))e.Graphics.FillRectangle(b,0,r.Top+2,r.Width,33);
 using(var b=new SolidBrush(mint))e.Graphics.FillRectangle(b,1,r.Top+11,3,15);}
 r.X+=14;r.Width-=16;
-TextRenderer.DrawText(e.Graphics,(string)((XElement)groups.Items[e.Index]).Attribute("name"),sel||target?Weight:Body,r,target?bg:ink,TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis|TextFormatFlags.NoPrefix);};Controls.Add(groups);foreach(var g in root.Elements())groups.Items.Add(g);
-groups.SelectedIndexChanged+=delegate{groups.Invalidate();groups.Height=Math.Max(37,Math.Min(GroupLimit,groups.Items.Count)*37);query.Clear();refresh();};
+TextRenderer.DrawText(e.Graphics,(string)((XElement)groups.Items[e.Index]).Attribute("name"),sel||target?Weight:Body,r,target?bg:ink,TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis|TextFormatFlags.NoPrefix);};Controls.Add(groups);LoadGroups();
+groups.SelectedIndexChanged+=delegate{if(groups.SelectedIndex>=0)foldersActive=false;groups.Invalidate();if(folderTab!=null)folderTab.Invalidate();LayoutGroups();query.Clear();refresh();};
 cleanButton=button("垃圾清理",8,350,105,Cleanup);
-newGroup=button("＋ 分组",6,313,103,delegate{string s=ask("新建分组","");if(s=="")return;var g=new XElement("group",new XAttribute("name",s));root.Add(g);groups.Items.Add(g);groups.SelectedItem=g;save();});
-var gm=ThemeMenu();gm.Items.Add("重命名分组",null,delegate{string s=ask("分组名称",(string)current.Attribute("name"));if(s!=""){current.SetAttributeValue("name",s);groups.Invalidate();save();}});
-gm.Items.Add("删除空分组",null,delegate{if(groups.Items.Count<=1||current.HasElements)return;var g=current;g.Remove();groups.Items.Remove(g);groups.SelectedIndex=0;save();});groups.ContextMenuStrip=gm;
+newGroup=button("＋ 分组",6,313,103,delegate{string s=ask("新建分组","");if(s=="")return;if(s==FolderTitle){SelectFolders();return;}var g=new XElement("group",new XAttribute("name",s));root.Add(g);groups.Items.Add(g);groups.SelectedItem=g;save();});
+var gm=ThemeMenu();gm.Items.Add("重命名分组",null,delegate{string s=ask("分组名称",(string)current.Attribute("name"));if(s!=""&&s!=FolderTitle&&current!=folders){current.SetAttributeValue("name",s);groups.Invalidate();save();}});
+gm.Items.Add("删除空分组",null,delegate{if(current==null||current==folders||groups.Items.Count<=1||current.HasElements)return;var g=current;g.Remove();groups.Items.Remove(g);groups.SelectedIndex=0;save();});gm.Opening+=(o,e)=>{e.Cancel=current==null||current==folders;};groups.ContextMenuStrip=gm;
 groups.MouseDown+=(o,e)=>{int i=groups.IndexFromPoint(e.Location);if(i>=0&&e.Button==MouseButtons.Right)groups.SelectedIndex=i;};
 icons.ColorDepth=ColorDepth.Depth32Bit;icons.ImageSize=new Size(32,32);
 grid.BackgroundImageTiled=true;grid.SetBounds(116,44,540,338);grid.Font=Small;grid.HandleCreated+=delegate{SendMessage(grid.Handle,0x1035,IntPtr.Zero,new IntPtr((82<<16)|86));};grid.LargeImageList=icons;grid.BackColor=surface;grid.ForeColor=ink;grid.BorderStyle=BorderStyle.None;grid.MultiSelect=false;grid.ShowItemToolTips=true;grid.Activation=ItemActivation.OneClick;grid.ItemActivate+=delegate{if(!suppressLaunch&&moving==null&&MouseButtons!=MouseButtons.Right)runItem();};Controls.Add(grid);
-InitIconMenu();
+InitFolderTab();InitIconMenu();
 EnableMoves();
 KeyPress+=(o,e)=>{if(!query.Focused&&!char.IsControl(e.KeyChar)){search();query.SelectedText=e.KeyChar.ToString();e.Handled=true;}};
 KeyDown+=(o,e)=>{if(e.Control&&e.KeyCode==Keys.F){e.SuppressKeyPress=true;search();return;}if(e.KeyCode==Keys.Escape){if(query.Visible){query.Clear();query.Hide();}else Hide();}if(e.KeyCode==Keys.Enter&&!(ActiveControl is Button)){e.SuppressKeyPress=true;runItem();}};

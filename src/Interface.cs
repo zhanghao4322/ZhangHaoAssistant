@@ -72,10 +72,10 @@ bool sizing,ready;
 int baseHeight=398,lastW,lastH,lastBase;
 int RowSize{get{return Width<620?55:41;}}
 int StatsHeight{get{return showStats?10+RowSize*((stats.Count+1)/2):0;}}
-int GroupLimit{get{return Math.Max(1,(Height-StatsHeight-178)/37);}}
+int GroupLimit{get{return Math.Max(1,(Height-StatsHeight-178)/37-1);}}
 void InitSizing(){
 var area=Screen.PrimaryScreen.WorkingArea;
-baseHeight=Math.Max(244,Math.Min(area.Height,(int?)root.Attribute("panelHeight")??398));
+baseHeight=Math.Max(254,Math.Min(area.Height,(int?)root.Attribute("panelHeight")??398));
 Width=Math.Max(430,Math.Min(area.Width,(int?)root.Attribute("panelWidth")??660));
 ready=true;ResizeStats();}
 void Reflow(){
@@ -88,17 +88,17 @@ for(int i=0;i<3;i++)topButtons[i].SetBounds(Width-118+i*37,7,34,34);
 int q=Math.Min(166,Width-316);query.SetBounds(Width-128-q,14,q,24);
 brand.SetBounds(13,5,query.Left-21,38);
 newGroup.SetBounds(8,bottom-122,105,34);cleanButton.SetBounds(8,bottom-85,105,34);statsButton.SetBounds(8,bottom-48,105,34);
-groups.SetBounds(8,52,105,Math.Max(37,Math.Min(GroupLimit,groups.Items.Count)*37));
+groups.SetBounds(8,52,105,groups.Height);LayoutGroups();
 grid.SetBounds(122,53,Width-131,Math.Max(76,bottom-66));
 ResumeLayout(false);
 gradient();}
 public void ResizeStats(){
 if(!ready||sizing)return;
 var work=Screen.PrimaryScreen.WorkingArea;
-MinimumSize=new Size(430,Math.Min(work.Height,244+StatsHeight));MaximumSize=work.Size;
+MinimumSize=new Size(430,Math.Min(work.Height,254+StatsHeight));MaximumSize=work.Size;
 Height=Math.Min(work.Height,baseHeight+StatsHeight);Reflow();LayoutDock();Invalidate();}
 protected override void OnSizeChanged(EventArgs e){
-base.OnSizeChanged(e);if(ready&&sizing){MinimumSize=new Size(430,Math.Min(Screen.PrimaryScreen.WorkingArea.Height,244+StatsHeight));Reflow();}}
+base.OnSizeChanged(e);if(ready&&sizing){MinimumSize=new Size(430,Math.Min(Screen.PrimaryScreen.WorkingArea.Height,254+StatsHeight));Reflow();}}
 protected override void WndProc(ref Message m){
 if(ready&&m.Msg==0x84){
 int lp=unchecked((int)m.LParam.ToInt64());var p=PointToClient(new Point((short)lp,(short)(lp>>16)));
@@ -107,7 +107,7 @@ if(l||r||t||b){m.Result=(IntPtr)(t?(l?13:r?14:12):b?(l?16:r?17:15):l?10:11);retu
 if(ready&&m.Msg==0x231)sizing=true;
 base.WndProc(ref m);
 if(ready&&m.Msg==0x232&&sizing){
-sizing=false;baseHeight=Math.Max(244,Height-StatsHeight);
+sizing=false;baseHeight=Math.Max(254,Height-StatsHeight);
 root.SetAttributeValue("panelWidth",Width);root.SetAttributeValue("panelHeight",baseHeight);
 root.SetAttributeValue("x",Left);root.SetAttributeValue("y",Top);save();ResizeStats();}}
 protected override void OnPaint(PaintEventArgs e){

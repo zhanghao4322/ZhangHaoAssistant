@@ -37,12 +37,14 @@ partial class Launch
     bool CanPasteEntry()
     {
         // Never deserialize clipboard content. Only reuse our own snapshot while it is still current.
-        return copiedEntry!=null && current!=null && copiedSequence!=0 && GetClipboardSequenceNumber()==copiedSequence;
+        return copiedEntry!=null && current!=null && copiedSequence!=0 && GetClipboardSequenceNumber()==copiedSequence
+            && (current!=folders||Directory.Exists(copiedEntry.Value));
     }
 
     void PasteEntry()
     {
         if (!CanPasteEntry()) return;
+        if (current==folders){AddDirectory(copiedEntry.Value);return;}
         var item=current.Elements("item").FirstOrDefault(x=>SameEntry(x,copiedEntry));
         if (item==null) {item=new XElement(copiedEntry);current.Add(item);save();}
         query.Clear();refresh();
@@ -66,8 +68,11 @@ partial class Launch
 
     void PickFolder()
     {
-        using(var dlg=new FolderBrowserDialog{Description="选择文件夹"})
-            if (dlg.ShowDialog(this)==DialogResult.OK) add(new[]{dlg.SelectedPath});
+        using(var dlg=new FolderBrowserDialog{Description="选择已有文件夹"})
+            if (dlg.ShowDialog(this)==DialogResult.OK){
+                if(current==folders)AddDirectory(dlg.SelectedPath);
+                else add(new[]{dlg.SelectedPath});
+            }
     }
 
     string ApplyEdit(XElement entry,string name,string target)
@@ -88,9 +93,11 @@ partial class Launch
                 target=Path.GetFullPath(target);
             }
             updated=ImportEntry(target,name);
+            if(entry.Parent==folders&&!Directory.Exists(updated.Value))return "请选择真实的文件夹路径。";
         }
         updated.SetAttributeValue("name",name);
-        if (entry.Parent.Elements("item").Any(x=>x!=entry&&SameEntry(x,updated)))
+        if (entry.Parent.Elements("item").Any(x=>x!=entry&&(SameEntry(x,updated)||
+            (entry.Parent==folders&&Directory.Exists(x.Value)&&SameDirectory(x.Value,updated.Value)))))
             return "此分组中已有相同目标。";
         entry.ReplaceAttributes(updated.Attributes());
         entry.Value=updated.Value;
@@ -111,6 +118,7 @@ partial class Launch
             var info=new Label{Text="修改只影响助手中的图标。",Font=Small,ForeColor=muted,Bounds=new Rectangle(20,208,456,28)};
             var file=ActionButton("选文件",DialogResult.None,20,245,83);
             var folder=ActionButton("选文件夹",DialogResult.None,111,245,96);
+            if(entry.Parent==folders){file.Visible=false;folder.Left=20;}
             var cancel=ActionButton("取消",DialogResult.Cancel,294,245,84);
             var ok=ActionButton("保存",DialogResult.None,386,245,90);
             foreach(var button in new[]{file,folder,cancel}){button.BackColor=surface;button.ForeColor=ink;}
@@ -170,6 +178,8 @@ partial class Launch
         MenuCommand(insert.DropDownItems,"添加文件夹…","\uED25",PickFolder);
         var pick=MenuCommand(items,"选择应用或快捷方式…","\uE710",()=>PickEntries(false));
         var file=MenuCommand(items,"添加文件…","\uE8A5",()=>PickEntries(true));
+        var create=MenuCommand(items,"创建文件夹…","\uE710",()=>CreateFolderDialog(
+            selected!=null&&Directory.Exists(selected.Value)?selected.Value:null));
         var folder=MenuCommand(items,"添加文件夹…","\uED25",PickFolder);
         var edit=MenuCommand(items,"编辑","\uE70F",()=>TryAction(()=>EditEntry(selected)));
         var move=MenuCommand(items,"移至分组","\uE8AB",null);
@@ -191,7 +201,13 @@ partial class Launch
             bool has=selected!=null;
             foreach(var command in new ToolStripItem[]{admin,window,reveal,other,line1,copy,insert,edit,move,remove})
                 command.Available=has;
-            pick.Available=file.Available=folder.Available=!has;
+            insert.Available=has&&!foldersActive;
+            pick.Available=file.Available=!has&&!foldersActive;
+            create.Available=foldersActive;
+            create.Text=has&&selected.Parent==folders&&Directory.Exists(selected.Value)?"创建子文件夹…":"创建文件夹…";
+            folder.Available=!has||foldersActive;
+            folder.Text=foldersActive?"选择已有文件夹…":"添加文件夹…";
+            remove.ToolTipText=foldersActive?"仅移除入口，磁盘上的目录和文件都保留。":"只移除助手中的图标，保留原文件。";
             paste.Available=CanPasteEntry();
             line2.Available=has||paste.Available;
             e.Cancel=false;

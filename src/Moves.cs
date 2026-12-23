@@ -12,13 +12,14 @@ DateTime scrollAt;
 void Target(int index){if(index==dropIndex)return;dropIndex=index;groups.Invalidate();}
 bool CanMove(XElement x,XElement dest){
 if(x==null||dest==null||x.Parent==null||dest==x.Parent||dest.Parent!=root)return false;
-foreach(var other in dest.Elements("item"))if(SameEntry(other,x))return false;
+if(dest==folders&&!System.IO.Directory.Exists(x.Value))return false;
+foreach(var other in dest.Elements("item"))if(SameEntry(other,x)||(dest==folders&&System.IO.Directory.Exists(other.Value)&&SameDirectory(other.Value,x.Value)))return false;
 return true;}
 void Transfer(XElement x,XElement dest,bool stay=false){
 if(!CanMove(x,dest))return;
 x.Remove();dest.Add(x);save();
 if(stay){refresh();if(groups.SelectedIndex>=0){int i=groups.SelectedIndex;if(i<groups.TopIndex||i>=groups.TopIndex+GroupLimit)groups.TopIndex=Math.Max(0,i-GroupLimit+1);}groups.Invalidate();return;}
-if(current!=dest)groups.SelectedItem=dest;else {query.Clear();refresh();}
+if(dest==folders)SelectFolders();else if(current!=dest)groups.SelectedItem=dest;else {query.Clear();refresh();}
 foreach(ListViewItem it in grid.Items)if(it.Tag==x){it.Selected=true;it.EnsureVisible();break;}}
 int Destination(DragEventArgs e,bool scroll){
 Point p=groups.PointToClient(new Point(e.X,e.Y));
@@ -33,26 +34,36 @@ if(e.Button!=MouseButtons.Left)return;
 moving=((ListViewItem)e.Item).Tag as XElement;if(moving==null)return;
 suppressLaunch=true;dragId=Guid.NewGuid().ToString("N");scrollAt=DateTime.UtcNow.AddMilliseconds(450);
 try{grid.DoDragDrop(new DataObject(IconFormat,dragId),DragDropEffects.Move);}
-finally{Target(-1);moving=null;dragId=null;BeginInvoke((Action)delegate{suppressLaunch=false;});}};
-foreach(Control target in new Control[]{this,grid,groups}){
-target.AllowDrop=true;
-DragEventHandler over=(o,e)=>{
-int index=o==groups?Destination(e,true):-1;
-if(moving!=null){
-bool can=index>=0&&e.Data.GetDataPresent(IconFormat)&&CanMove(moving,groups.Items[index] as XElement);
-Target(can?index:-1);e.Effect=can?DragDropEffects.Move:DragDropEffects.None;return;}
-if(!e.Data.GetDataPresent(DataFormats.FileDrop)){e.Effect=DragDropEffects.None;return;}
-Target(index);e.Effect=(e.AllowedEffect&DragDropEffects.Link)!=0?DragDropEffects.Link:e.AllowedEffect&DragDropEffects.Copy;};
-target.DragEnter+=over;target.DragOver+=over;target.DragLeave+=delegate{Target(-1);};
-target.DragDrop+=(o,e)=>{
-int index=o==groups?Destination(e,false):-1;Target(-1);
-if(moving!=null){
-if(index>=0&&e.Data.GetDataPresent(IconFormat)&&string.Equals(e.Data.GetData(IconFormat) as string,dragId,StringComparison.Ordinal))
-Transfer(moving,(XElement)groups.Items[index],true);return;}
-if(!e.Data.GetDataPresent(DataFormats.FileDrop))return;
-var paths=e.Data.GetData(DataFormats.FileDrop) as string[];if(paths==null)return;
-if(index>=0)groups.SelectedIndex=index;add(paths);};
-}}
+finally{ClearDrop();moving=null;dragId=null;BeginInvoke((Action)delegate{suppressLaunch=false;});}};
+foreach(Control target in new Control[]{this,grid,groups,folderTab}){
+    target.AllowDrop=true;
+    DragEventHandler handle=(o,e)=>{
+        int index=o==groups?Destination(e,true):-1;
+        if(moving!=null){
+            var dest=o==folderTab?folders:index>=0?groups.Items[index] as XElement:null;
+            bool can=dest!=null&&e.Data.GetDataPresent(IconFormat)&&CanMove(moving,dest);
+            Target(can?index:-1);
+            if(folderHover!=(can&&o==folderTab)){folderHover=can&&o==folderTab;folderTab.Invalidate();}
+            e.Effect=can?DragDropEffects.Move:DragDropEffects.None;
+            return;
+        }
+        if(!e.Data.GetDataPresent(DataFormats.FileDrop)){e.Effect=DragDropEffects.None;return;}
+        ExternalDrag((Control)o,e,index,false);
+    };
+    target.DragEnter+=handle;target.DragOver+=handle;
+    target.DragLeave+=delegate{ClearDrop();};
+    target.DragDrop+=(o,e)=>{
+        int index=o==groups?Destination(e,false):-1;
+        if(moving!=null){
+            ClearDrop();
+            var dest=o==folderTab?folders:index>=0?groups.Items[index] as XElement:null;
+            if(dest!=null&&e.Data.GetDataPresent(IconFormat)&&string.Equals(e.Data.GetData(IconFormat) as string,dragId,StringComparison.Ordinal))
+                Transfer(moving,dest,true);
+            return;
+        }
+        if(!e.Data.GetDataPresent(DataFormats.FileDrop)){ClearDrop();return;}
+        ExternalDrag((Control)o,e,index,true);
+    };
 }
-
-
+}
+}
