@@ -32,7 +32,7 @@ $managed=Join-Path $work "Assistant.exe"
 Push-Location (Join-Path $PSScriptRoot "src")
 try {
     $sources="Host.cs","Dock.cs","Style.cs","Visual.cs","Apps.cs","Palette.cs","Interface.cs","Native.cs","Sensors.cs","HeatView.cs","Moves.cs","Clean.cs","IconActions.cs","IconMenu.cs","Shortcuts.cs","FolderTab.cs","FolderDrop.cs"
-    & $compiler /nologo /codepage:65001 /optimize+ /platform:$Platform /win32icon:avatar.ico /target:winexe /out:$managed @sources
+    & $compiler /nologo /reference:Microsoft.VisualBasic.dll /codepage:65001 /optimize+ /platform:$Platform /win32icon:avatar.ico /target:winexe /out:$managed @sources
     if ($LASTEXITCODE) {throw "编译助手失败。"}
     Copy-Item avatar.ico -Destination $work -Force
 } finally {Pop-Location}

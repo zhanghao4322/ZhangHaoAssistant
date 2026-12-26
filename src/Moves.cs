@@ -1,5 +1,6 @@
 using System;
 using System.Drawing;
+using System.IO;
 using System.Windows.Forms;
 using System.Xml.Linq;
 partial class Launch{
@@ -28,6 +29,13 @@ if(scroll&&DateTime.UtcNow>=scrollAt){
 int step=p.Y<9?-1:p.Y>groups.Height-10?1:0;
 if(step!=0){groups.TopIndex=Math.Max(0,Math.Min(groups.Items.Count-1,groups.TopIndex+step));scrollAt=DateTime.UtcNow.AddMilliseconds(320);}}
 return groups.IndexFromPoint(p);}
+ListViewItem InternalFolderTarget(object control,DragEventArgs e){
+    if(control!=grid||!foldersActive||moving==null||moving.Parent!=folders||sortingFiles||
+       (e.AllowedEffect&DragDropEffects.Move)==0||!Directory.Exists(moving.Value))return null;
+    var row=DirectoryHit(e);
+    if(row==null||row.Tag==moving)return null;
+    return CanPlace(DirectoryPath(moving.Value),DirectoryPath(((XElement)row.Tag).Value))?row:null;
+}
 void EnableMoves(){
 grid.ItemDrag+=(o,e)=>{
 if(e.Button!=MouseButtons.Left)return;
@@ -40,8 +48,10 @@ foreach(Control target in new Control[]{this,grid,groups,folderTab}){
     DragEventHandler handle=(o,e)=>{
         int index=o==groups?Destination(e,true):-1;
         if(moving!=null){
+            var row=InternalFolderTarget(o,e);
+            HighlightDirectory(row);
             var dest=o==folderTab?folders:index>=0?groups.Items[index] as XElement:null;
-            bool can=dest!=null&&e.Data.GetDataPresent(IconFormat)&&CanMove(moving,dest);
+            bool can=e.Data.GetDataPresent(IconFormat)&&(row!=null||CanMove(moving,dest));
             Target(can?index:-1);
             if(folderHover!=(can&&o==folderTab)){folderHover=can&&o==folderTab;folderTab.Invalidate();}
             e.Effect=can?DragDropEffects.Move:DragDropEffects.None;
@@ -55,10 +65,16 @@ foreach(Control target in new Control[]{this,grid,groups,folderTab}){
     target.DragDrop+=(o,e)=>{
         int index=o==groups?Destination(e,false):-1;
         if(moving!=null){
+            var row=InternalFolderTarget(o,e);
             ClearDrop();
+            e.Effect=DragDropEffects.None;
+            if(!e.Data.GetDataPresent(IconFormat)||!string.Equals(e.Data.GetData(IconFormat) as string,dragId,StringComparison.Ordinal))return;
+            if(row!=null){
+                SortFiles(new[]{moving.Value},((XElement)row.Tag).Value);
+                return;
+            }
             var dest=o==folderTab?folders:index>=0?groups.Items[index] as XElement:null;
-            if(dest!=null&&e.Data.GetDataPresent(IconFormat)&&string.Equals(e.Data.GetData(IconFormat) as string,dragId,StringComparison.Ordinal))
-                Transfer(moving,dest,true);
+            if(dest!=null)Transfer(moving,dest,true);
             return;
         }
         if(!e.Data.GetDataPresent(DataFormats.FileDrop)){ClearDrop();return;}
