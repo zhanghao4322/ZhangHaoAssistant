@@ -73,6 +73,7 @@ public void LayoutDock(){if(!dragging&&!sizing)place();}public void StartDock(){
 protected override bool ShowWithoutActivation{get{return !manual;}}
 protected override CreateParams CreateParams{get{var cp=base.CreateParams;cp.ExStyle|=128;return cp;}}
 public void Edge(Point p){
+if(shortcut!=null&&MouseButtons!=MouseButtons.None)shortcut.CancelTap();
 var r=Screen.PrimaryScreen.WorkingArea;
 if(side=="自由")return;
 bool vertical=side.Contains("左")||side.Contains("右"),horizontal=side.Contains("上")||side.Contains("下");

@@ -34,18 +34,19 @@ b.FlatAppearance.BorderSize=0;return b;}
 public void Settings(){
 if(!Enabled)return;
 OpenPanel();int old=theme;
-using(var f=new Sheet(this,"设置",406,445))
+using(var f=new Sheet(this,"设置",406,530))
 using(var picker=new ContextMenuStrip{Renderer=new PaletteRenderer(this),Font=Body}){
 var choices=new Button[names.Length];
-var ok=ActionButton("保存",DialogResult.OK,287,391,97);
-var cancel=ActionButton("取消",DialogResult.Cancel,181,391,96);
+var ok=ActionButton("保存",DialogResult.None,287,479,97);
+var cancel=ActionButton("取消",DialogResult.Cancel,181,479,96);
 f.Controls.AddRange(new Control[]{ok,cancel});f.AcceptButton=ok;f.CancelButton=cancel;
 f.Controls.Add(new Label{Text="界面配色",Font=Weight,Bounds=new Rectangle(21,69,260,24)});
 int[][] ticks={new[]{1,4,8,16},new[]{1,2,4,8,16,32}};
 var values=new[]{openTicks,closeTicks};
 var speeds=new Button[2];
 Func<int,string> fmt=t=>t==1?"立即":"约 "+(t*15)+" 毫秒";
-Action style=delegate{
+var drawShortcut=ShortcutControls(f,ok);
+Action style=delegate{drawShortcut();
 f.Apply();picker.BackColor=bg;picker.ForeColor=ink;
 ok.BackColor=mint;ok.ForeColor=bg;cancel.BackColor=surface;cancel.ForeColor=ink;
 foreach(var b in speeds){b.BackColor=surface;b.ForeColor=ink;}

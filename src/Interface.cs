@@ -33,6 +33,10 @@ using(var line=new Pen(Color.FromArgb(55,ForeColor)))g.DrawEllipse(line,1,top,d-
 TextRenderer.DrawText(g,Text,Font,new Rectangle(37,0,Width-37,Height),ForeColor,TextFormatFlags.NoPadding|TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine|TextFormatFlags.EndEllipsis);
 }}
 class Sheet:Form{
+public Func<Keys,bool> CommandKey;
+protected override bool ProcessCmdKey(ref Message msg,Keys keyData){
+if(CommandKey!=null&&CommandKey(keyData))return true;
+return base.ProcessCmdKey(ref msg,keyData);}
 Launch app;
 Button close;
 Brand header;

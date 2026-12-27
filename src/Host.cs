@@ -76,8 +76,6 @@ label(g,"▦   启动台",14,y,180,mint,false,false);label(g,DateTime.Now.ToStri
 }
 protected override CreateParams CreateParams {get{var cp=base.CreateParams;cp.ExStyle|=0x80;return cp;}}
 Launch launcher;
-[DllImport("user32.dll")]static extern bool RegisterHotKey(IntPtr h,int id,uint mods,uint key);
-protected override void WndProc(ref Message m){if(m.Msg==786){if(launcher.Visible)launcher.Hide();else launcher.OpenPanel();return;}base.WndProc(ref m);}
 PanelMeter(System.Threading.EventWaitHandle wake){
 launcher=new Launch();launcher.scan=delegate{ScanHeat(true);graphics();};Icon=launcher.Icon;
 ShowInTaskbar=false;
@@ -113,8 +111,8 @@ FormClosing+=(o,e)=>{if(!allowExit && (e.CloseReason==CloseReason.UserClosing||e
 trayMenu.Opening+=delegate{entry.Text=Visible?"隐藏悬浮窗":"单独显示硬件监控";};
 
 Opacity=0;var edge=new Timer{Interval=15};edge.Tick+=delegate{if(wake.WaitOne(0))launcher.OpenPanel();else launcher.Edge(Cursor.Position);};
-FormClosed+=delegate{timer.Stop();edge.Stop();tray.Visible=false;tray.Dispose();};
-Shown+=delegate{BeginInvoke((Action)delegate{Hide();Opacity=.96;launcher.StartDock();edge.Start();});if(RegisterHotKey(Handle,1,0x4003,32))trayMenu.Items[0].Text="启动台    Ctrl+Alt+空格";sample();graphics();ScanHeat(true);timer.Start();};
+FormClosed+=delegate{timer.Stop();edge.Stop();launcher.StopShortcut();tray.Visible=false;tray.Dispose();};
+Shown+=delegate{BeginInvoke((Action)delegate{Hide();Opacity=.96;launcher.StartDock();edge.Start();});var problem=launcher.StartShortcut(label=>trayMenu.Items[0].Text="启动台    "+label);if(problem!=null)tray.ShowBalloonTip(4500,launcher.Text,problem,ToolTipIcon.Info);sample();graphics();ScanHeat(true);timer.Start();};
 }
 [STAThread]static void Main(){
 bool first;

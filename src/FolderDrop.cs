@@ -164,7 +164,8 @@ partial class Launch
 
     void UpdateTitle()
     {
-        if(highlightedDirectory!=null)brand.Text="移动到「"+highlightedDirectory.Text+"」";
+        if(flyout!=null&&flyout.Destination!=null)brand.Text="移动到「"+Path.GetFileName(flyout.Destination)+"」";
+        else if(highlightedDirectory!=null)brand.Text="移动到「"+highlightedDirectory.Text+"」";
         else brand.Text=statusText??Text;
         brand.Invalidate();
     }
@@ -261,8 +262,9 @@ partial class Launch
         return dragPaths.Any(p=>CanPlace(p,target));
     }
 
-    void ClearDrop()
+    void ClearDrop(bool leaving=false)
     {
+        if(leaving)flyout.LeaveSoon();else flyout.CloseList();
         dragPaths=null;
         Target(-1);
         HighlightDirectory(null);
@@ -286,6 +288,9 @@ partial class Launch
             }else{
                 e.Effect=(e.AllowedEffect&DragDropEffects.Link)!=0?DragDropEffects.Link:e.AllowedEffect&DragDropEffects.Copy;
             }
+            bool browse=hit!=null&&!sortingFiles&&(e.AllowedEffect&DragDropEffects.Move)!=0&&
+                dragPaths.Any(p=>!Within(DirectoryPath(((XElement)hit.Tag).Value),p));
+            flyout.HoverRoot(browse?hit:null,e);
             HighlightDirectory(e.Effect==DragDropEffects.Move?hit:null);
             return;
         }
